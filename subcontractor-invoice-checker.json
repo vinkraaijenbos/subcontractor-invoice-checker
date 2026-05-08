@@ -1,0 +1,399 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "subject:Invoice",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [-64, -48],
+      "id": "3882f183-88b0-4dc1-a153-42b33da2d4eb",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_CONTRACT_RATES_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Subcontractor Contract Rates",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_CONTRACT_RATES_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_CONTRACT_RATES_SHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Company Name",
+              "lookupValue": "={{$json[\"company_name\"]}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [800, -48],
+      "id": "7475066f-5414-4811-b715-dbe8f692f097",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.content[0].text;\nconst parsed = JSON.parse(raw);\nreturn [{ json: parsed }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [368, -48],
+      "id": "ec7a6d5e-d0bd-452f-bba4-8b97ea602590",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.content[0].text\n  .replace(/```json\\n?/g, '')\n  .replace(/```\\n?/g, '')\n  .trim();\n\nconst parsed = JSON.parse(raw);\n\nconst invoice = $('Code').first().json;\n\nreturn [{\n  json: {\n    ...parsed,\n    correct_total: Number(parsed.correct_total),\n    discrepancy_amount: Number(parsed.discrepancy_amount),\n    discrepancy_per_day: Number(parsed.discrepancy_per_day),\n    company_name: invoice.company_name,\n    invoice_number: invoice.invoice_number,\n    invoice_date: invoice.invoice_date,\n    project_name: invoice.project_name,\n    work_description: invoice.work_description,\n    duration_days: invoice.duration_days,\n    rate_per_day: invoice.rate_per_day,\n    total_amount: invoice.total_amount\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1408, -64],
+      "id": "f04cdea1-f3cb-47cb-b872-2ec33ea09a65",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8abe62c4-ac90-47f4-8a2c-d6286f83280a",
+              "leftValue": "={{$json[\"verdict\"]}}",
+              "rightValue": "APPROVED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [1840, -64],
+      "id": "d521ce9c-831e-4787-a3d6-e4d3550fb1a3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@example.com",
+        "subject": "=✅ Invoice Approved — {{$('Code1').first().json[\"company_name\"]}} — {{$('Code1').first().json[\"invoice_number\"]}}",
+        "message": "=<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; }\n    .header { background-color: #27ae60; color: white; padding: 24px; border-radius: 8px 8px 0 0; }\n    .header h1 { margin: 0; font-size: 20px; }\n    .header p { margin: 4px 0 0; font-size: 13px; opacity: 0.8; }\n    .body { background-color: #f9f9f9; padding: 24px; border: 1px solid #ddd; }\n    .verdict-badge { display: inline-block; background: #27ae60; color: white; padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; margin-bottom: 16px; }\n    .section { background: white; border-radius: 6px; padding: 16px; margin-bottom: 16px; border-left: 4px solid #27ae60; }\n    .section h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; color: #27ae60; letter-spacing: 0.05em; }\n    .section table { width: 100%; font-size: 14px; border-collapse: collapse; }\n    .section td { padding: 6px 0; }\n    .section td:first-child { color: #999; font-size: 12px; text-transform: uppercase; width: 40%; }\n    .approved { background: #f0fff4; border-left: 4px solid #27ae60; border-radius: 6px; padding: 16px; margin-bottom: 16px; }\n    .approved p { margin: 0; font-size: 14px; color: #27ae60; font-weight: bold; }\n    .footer { background: #2c3e50; color: white; padding: 16px 24px; border-radius: 0 0 8px 8px; font-size: 12px; opacity: 0.9; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h1>✅ Invoice Approved</h1>\n    <p>{{$('Code1').first().json[\"company_name\"]}} &nbsp;|&nbsp; {{$('Code1').first().json[\"invoice_number\"]}} &nbsp;|&nbsp; {{$('Code1').first().json[\"invoice_date\"]}}</p>\n  </div>\n  <div class=\"body\">\n    <div class=\"verdict-badge\">APPROVED</div>\n    <div class=\"approved\">\n      <p>✅ This invoice matches the agreed contract rate. No further action required.</p>\n    </div>\n    <div class=\"section\">\n      <h2>📋 Invoice details</h2>\n      <table>\n        <tr><td>Company</td><td>{{$('Code1').first().json[\"company_name\"]}}</td></tr>\n        <tr><td>Invoice</td><td>{{$('Code1').first().json[\"invoice_number\"]}}</td></tr>\n        <tr><td>Project</td><td>{{$('Code1').first().json[\"project_name\"]}}</td></tr>\n        <tr><td>Work</td><td>{{$('Code1').first().json[\"work_description\"]}}</td></tr>\n        <tr><td>Duration</td><td>{{$('Code1').first().json[\"duration_days\"]}} days</td></tr>\n        <tr><td>Rate</td><td>€{{$('Code1').first().json[\"rate_per_day\"]}} per day</td></tr>\n        <tr><td>Total</td><td><strong>€{{$('Code1').first().json[\"total_amount\"]}}</strong></td></tr>\n      </table>\n    </div>\n  </div>\n  <div class=\"footer\">\n    Automated Invoice Checker &nbsp;|&nbsp; {{$('Code1').first().json[\"invoice_date\"]}} &nbsp;|&nbsp; Invoice {{$('Code1').first().json[\"invoice_number\"]}}\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [2064, -144],
+      "id": "a7fc9266-a0e7-4df9-9e07-136127b6dd55",
+      "name": "Send a message",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@example.com",
+        "subject": "=⚠️ Invoice {{$('Code1').first().json[\"verdict\"]}} — {{$('Code1').first().json[\"company_name\"]}} — {{$('Code1').first().json[\"invoice_number\"]}}",
+        "message": "=<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; }\n    .header { background-color: #c0392b; color: white; padding: 24px; border-radius: 8px 8px 0 0; }\n    .header h1 { margin: 0; font-size: 20px; }\n    .header p { margin: 4px 0 0; font-size: 13px; opacity: 0.8; }\n    .body { background-color: #f9f9f9; padding: 24px; border: 1px solid #ddd; }\n    .verdict-badge { display: inline-block; background: #e74c3c; color: white; padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; margin-bottom: 16px; }\n    .section { background: white; border-radius: 6px; padding: 16px; margin-bottom: 16px; border-left: 4px solid #c0392b; }\n    .section h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; color: #c0392b; letter-spacing: 0.05em; }\n    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }\n    .stat { background: white; border-radius: 6px; padding: 14px; text-align: center; border: 1px solid #ddd; }\n    .stat .value { font-size: 22px; font-weight: bold; color: #c0392b; }\n    .stat .label { font-size: 11px; color: #999; text-transform: uppercase; margin-top: 4px; }\n    .comparison { background: white; border-radius: 6px; padding: 16px; margin-bottom: 16px; border: 1px solid #ddd; }\n    .comparison table { width: 100%; border-collapse: collapse; font-size: 14px; }\n    .comparison td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }\n    .comparison td:first-child { color: #999; font-size: 12px; text-transform: uppercase; width: 40%; }\n    .comparison .invoiced { color: #c0392b; font-weight: bold; }\n    .comparison .correct { color: #27ae60; font-weight: bold; }\n    .assessment { background: #fff8f8; border-left: 4px solid #e74c3c; border-radius: 6px; padding: 16px; margin-bottom: 16px; }\n    .assessment h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; color: #c0392b; }\n    .assessment p { margin: 0; font-size: 14px; line-height: 1.6; }\n    .action { background: #fff8f8; border-left: 4px solid #e67e22; border-radius: 6px; padding: 16px; margin-bottom: 16px; }\n    .action h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; color: #e67e22; }\n    .action p { margin: 0; font-size: 14px; line-height: 1.6; }\n    .footer { background: #2c3e50; color: white; padding: 16px 24px; border-radius: 0 0 8px 8px; font-size: 12px; opacity: 0.9; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h1>⚠️ Invoice Requires Attention</h1>\n    <p>{{$('Code1').first().json[\"company_name\"]}} &nbsp;|&nbsp; {{$('Code1').first().json[\"invoice_number\"]}} &nbsp;|&nbsp; {{$('Code1').first().json[\"invoice_date\"]}}</p>\n  </div>\n  <div class=\"body\">\n    <div class=\"verdict-badge\">{{$('Code1').first().json[\"verdict\"]}}</div>\n    <div class=\"grid\">\n      <div class=\"stat\">\n        <div class=\"value\">€{{$('Code1').first().json[\"discrepancy_amount\"]}}</div>\n        <div class=\"label\">Total overcharge</div>\n      </div>\n      <div class=\"stat\">\n        <div class=\"value\">€{{$('Code1').first().json[\"discrepancy_per_day\"]}}</div>\n        <div class=\"label\">Overcharge per day</div>\n      </div>\n    </div>\n    <div class=\"section\">\n      <h2>📋 Invoice details</h2>\n      <table style=\"width:100%; font-size:14px; border-collapse:collapse;\">\n        <tr><td style=\"color:#999; font-size:12px; text-transform:uppercase; padding:6px 0; width:40%\">Company</td><td style=\"padding:6px 0;\">{{$('Code1').first().json[\"company_name\"]}}</td></tr>\n        <tr><td style=\"color:#999; font-size:12px; text-transform:uppercase; padding:6px 0;\">Project</td><td style=\"padding:6px 0;\">{{$('Code1').first().json[\"project_name\"]}}</td></tr>\n        <tr><td style=\"color:#999; font-size:12px; text-transform:uppercase; padding:6px 0;\">Work</td><td style=\"padding:6px 0;\">{{$('Code1').first().json[\"work_description\"]}}</td></tr>\n        <tr><td style=\"color:#999; font-size:12px; text-transform:uppercase; padding:6px 0;\">Duration</td><td style=\"padding:6px 0;\">{{$('Code1').first().json[\"duration_days\"]}} days</td></tr>\n      </table>\n    </div>\n    <div class=\"comparison\">\n      <h2 style=\"margin:0 0 12px; font-size:13px; text-transform:uppercase; color:#333;\">💰 Rate comparison</h2>\n      <table>\n        <tr><td>Invoiced rate</td><td class=\"invoiced\">€{{$('Code1').first().json[\"rate_per_day\"]}} per day — Total €{{$('Code1').first().json[\"total_amount\"]}}</td></tr>\n        <tr><td>Agreed rate</td><td class=\"correct\">€{{Math.round($('Code1').first().json[\"correct_total\"] / $('Code1').first().json[\"duration_days\"])}} per day — Total €{{$('Code1').first().json[\"correct_total\"]}}</td></tr>\n        <tr><td>Difference</td><td style=\"color:#c0392b; font-weight:bold;\">€{{$('Code1').first().json[\"discrepancy_per_day\"]}} per day — €{{$('Code1').first().json[\"discrepancy_amount\"]}} total</td></tr>\n      </table>\n    </div>\n    <div class=\"assessment\">\n      <h2>🔍 Assessment</h2>\n      <p>{{$('Code1').first().json[\"explanation\"]}}</p>\n    </div>\n    <div class=\"action\">\n      <h2>📌 Recommended action</h2>\n      <p>{{$('Code1').first().json[\"recommended_action\"]}}</p>\n    </div>\n  </div>\n  <div class=\"footer\">\n    Automated Invoice Checker &nbsp;|&nbsp; {{$('Code1').first().json[\"invoice_date\"]}} &nbsp;|&nbsp; Invoice {{$('Code1').first().json[\"invoice_number\"]}}\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [2064, 0],
+      "id": "1cf69f04-deca-4ca8-8f3d-ad36463eddff",
+      "name": "Send a message1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2b7eb6d3-8d3d-4a54-ae74-892021ab70f0",
+              "leftValue": "={{$json[\"Company Name\"]}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [1008, -48],
+      "id": "6b568518-31c6-4a28-a697-2021303a289b",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@example.com",
+        "subject": "No contractor data",
+        "message": "Unknown subcontractor — not found in contract rates",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1280, 144],
+      "id": "b92a3d36-1d64-4116-8abe-1c15e7228397",
+      "name": "Send a message2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e552d4a5-1c14-49ba-a3eb-685888aeae09",
+              "leftValue": "$json[\"error\"]",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [576, -48],
+      "id": "abf2a707-e080-4561-8c2f-93fa34b9d153",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@example.com",
+        "subject": "=ℹ️ Non-invoice email ignored — {{$json[\"subject\"]}}",
+        "emailType": "text",
+        "message": "=An email was received that did not appear to be an invoice and was automatically ignored. Subject: {{$json[\"subject\"]}} From: {{$json[\"From\"]}} Date: {{$json[\"date\"]}} No action required. Automated Invoice Checker",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [672, 112],
+      "id": "7507032d-d719-42fd-a8fc-c68100964ff9",
+      "name": "Send a message3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_AUDIT_LOG_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Invoice Audit Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_AUDIT_LOG_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_AUDIT_LOG_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date Processed": "={{new Date().toISOString().substring(0,10)}}",
+            "Company Name": "={{ $json.company_name }}",
+            "Invoice Number": "={{ $json.invoice_number }}",
+            "Project": "={{ $json.project_name }}",
+            "Invoice Amount": "={{ $json.total_amount }}",
+            "Correct Amount": "={{ $json.correct_total }}",
+            "Discrepancy": "={{ $json.discrepancy_amount }}",
+            "Verdict": "={{$json[\"verdict\"]}}",
+            "Action Taken": "={{ $json.recommended_action }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "Date Processed", "displayName": "Date Processed", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Company Name", "displayName": "Company Name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Invoice Number", "displayName": "Invoice Number", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Project", "displayName": "Project", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Invoice Amount", "displayName": "Invoice Amount", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Correct Amount", "displayName": "Correct Amount", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Discrepancy", "displayName": "Discrepancy", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Verdict", "displayName": "Verdict", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "Action Taken", "displayName": "Action Taken", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1616, -64],
+      "id": "3a6e4a7c-acfa-4114-b60b-f8d39c9896a1",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"claude-haiku-4-5-20251001\",\n  \"max_tokens\": 1024,\n  \"messages\": [{\n    \"role\": \"user\",\n    \"content\": \"You are an invoice data extraction assistant for a construction company. Extract the following information from this invoice and return it as JSON only, with absolutely no markdown, no code blocks, no backticks, no json prefix, just the raw JSON object:\\n\\n{\\\"company_name\\\": \\\"the company that sent the invoice\\\", \\\"invoice_number\\\": \\\"the invoice number\\\", \\\"invoice_date\\\": \\\"the date of the invoice\\\", \\\"project_name\\\": \\\"the project name\\\", \\\"work_description\\\": \\\"brief description of work done\\\", \\\"duration_days\\\": \\\"number of days worked as a number only\\\", \\\"rate_per_day\\\": \\\"the daily rate as a number only no currency symbol\\\", \\\"total_amount\\\": \\\"the total amount as a number only no currency symbol\\\"}\\n\\nInvoice text:\\n\" + $('Gmail Trigger').first().json.text\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [144, -48],
+      "id": "bae895da-69f4-46ea-b700-a217b075afb5",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_ANTHROPIC_CREDENTIAL_ID",
+          "name": "Anthropic API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"claude-haiku-4-5-20251001\",\n  \"max_tokens\": 1024,\n  \"messages\": [{\n    \"role\": \"user\",\n    \"content\": \"You are an invoice verification assistant for a construction company in Rotterdam. Compare the invoice details against the contract rates and provide a clear assessment. Invoice details: Company: \" + $('Code').first().json.company_name + \", Invoice number: \" + $('Code').first().json.invoice_number + \", Project: \" + $('Code').first().json.project_name + \", Work description: \" + $('Code').first().json.work_description + \", Duration: \" + $('Code').first().json.duration_days + \" days, Invoiced rate: €\" + $('Code').first().json.rate_per_day + \" per day, Invoiced total: €\" + $('Code').first().json.total_amount + \". Contract details: Agreed rate: €\" + $json['Agreed Rate'] + \" per day, Work type: \" + $json['Work Type'] + \", Project: \" + $json['Project Name'] + \", Contract valid: \" + $json['Contract Start'] + \" to \" + $json['Contract End'] + \". Please provide your assessment in this exact JSON format with no other text, no markdown, no code blocks: {\\\"verdict\\\": \\\"APPROVED or FLAGGED or REJECTED\\\", \\\"correct_total\\\": \\\"total based on agreed rate as number only\\\", \\\"discrepancy_amount\\\": \\\"difference as number 0 if none\\\", \\\"discrepancy_per_day\\\": \\\"difference per day as number 0 if none\\\", \\\"explanation\\\": \\\"2-3 sentence explanation\\\", \\\"recommended_action\\\": \\\"what project manager should do next\\\"}. Rules: APPROVED if rates match exactly, FLAGGED if invoiced rate is higher by less than 20%, REJECTED if higher by 20% or more.\"\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1200, -64],
+      "id": "72c41dc3-09ff-4042-992f-0cf4df8ae885",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_ANTHROPIC_CREDENTIAL_ID",
+          "name": "Anthropic API Key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": { "main": [[{ "node": "HTTP Request", "type": "main", "index": 0 }]] },
+    "Get row(s) in sheet": { "main": [[{ "node": "If1", "type": "main", "index": 0 }]] },
+    "Code": { "main": [[{ "node": "If2", "type": "main", "index": 0 }]] },
+    "Code1": { "main": [[{ "node": "Append row in sheet", "type": "main", "index": 0 }]] },
+    "If": { "main": [[{ "node": "Send a message", "type": "main", "index": 0 }], [{ "node": "Send a message1", "type": "main", "index": 0 }]] },
+    "If1": { "main": [[{ "node": "HTTP Request1", "type": "main", "index": 0 }], [{ "node": "Send a message2", "type": "main", "index": 0 }]] },
+    "If2": { "main": [[{ "node": "Get row(s) in sheet", "type": "main", "index": 0 }], [{ "node": "Send a message3", "type": "main", "index": 0 }]] },
+    "Append row in sheet": { "main": [[{ "node": "If", "type": "main", "index": 0 }]] },
+    "HTTP Request": { "main": [[{ "node": "Code", "type": "main", "index": 0 }]] },
+    "HTTP Request1": { "main": [[{ "node": "Code1", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
